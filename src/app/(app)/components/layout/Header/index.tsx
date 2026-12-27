@@ -2,11 +2,14 @@
 
 import styles from "./Header.module.scss";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import HomeHeaderNav from "./HomeHeaderNav";
 
 export default function Header() {
 	const pathname = usePathname();
+	// Not pathname === "/": when Vercel re-renders the cached homepage, the server
+	// sees "/index", drops the nav from the HTML and causes a hydration error.
+	const isHome = useSelectedLayoutSegments().includes("(home)");
 	const title = "Nina Merk";
 
 	const onTitleClick = (e: React.MouseEvent) => {
@@ -26,7 +29,7 @@ export default function Header() {
 			<div className={styles.headerTitle}>
 					<Link href="/" onClick={onTitleClick}>{title}</Link>
 			</div>
-			{pathname === "/" && <HomeHeaderNav />}
+			{isHome && <HomeHeaderNav />}
 		</header>
 	);
 }
