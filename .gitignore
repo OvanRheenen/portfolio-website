@@ -43,7 +43,10 @@ yarn-error.log*
 next-env.d.ts
 
 # ai
-/.claude
+/.claude/*
+!/.claude/settings.json
+!/.claude/skills/
+/CLAUDE.local.md
 /.superpowers
 
 # docs
