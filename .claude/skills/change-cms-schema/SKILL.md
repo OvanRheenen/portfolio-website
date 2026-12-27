@@ -35,9 +35,9 @@ Work on the test database from the `run-site` skill. Begin every shell call with
    ```
 
    The deployed site keeps running on the new tables until the merge deploys, so the SQL must suit both versions:
-   - New required field: add the column with a default or backfill it, then set `NOT NULL`.
-   - Rename: shows up as a drop plus an add. Add and copy the data now; drop the old column in a second script to run after the deploy.
-   - Removal: only in the script to run after the deploy.
+   - New required field: add the column and backfill it now; set `NOT NULL` in a second script to run after the deploy.
+   - Rename: shows up as a drop plus an add. Add and copy the data now; drop the old column in the after-deploy script.
+   - Removal: only in the after-deploy script.
 
 4. **Prove the SQL** on the old schema. A production build never pushes the schema, so this fails if the SQL is incomplete:
 
