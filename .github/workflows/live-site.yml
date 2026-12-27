@@ -1,0 +1,66 @@
+name: Live site
+
+on:
+  # Sent by Vercel once a production deploy is serving visitors.
+  repository_dispatch:
+    types: [vercel.deployment.promoted]
+  # "Run workflow" button, to check the site at any time.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-site
+  cancel-in-progress: true
+
+jobs:
+  live-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: https://www.ninamerk.com
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE_TITLE: Live site check failed
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Open every page of the live site
+        run: pnpm test:smoke
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-test-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # GitHub doesn't email anyone when a run started by Vercel fails, but it does for an assigned issue.
+      - name: Report the failure
+        if: failure()
+        run: |
+          body="The checks failed on $BASE_URL. Details: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          To restore the previous version, use Instant Rollback on the project's page in Vercel."
+          issue=$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$ISSUE_TITLE" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
+      - name: Close the report once the site works again
+        if: success()
+        run: |
+          gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number --jq '.[].number' |
+            xargs -r -I{} gh issue close {} --comment "The checks pass again on $BASE_URL."
