@@ -13,13 +13,20 @@ Package manager: **pnpm** (lockfile: `pnpm-lock.yaml`).
 - `pnpm payload generate:types` — regenerate `payload-types.ts` after editing collections in `payload.config.ts`
 - `pnpm payload generate:importmap` — regenerate `app/(payload)/admin/importMap.js` after adding custom admin components
 
-No test runner configured.
+- `pnpm test:smoke` — Playwright smoke tests (`tests/`) against the built app; run `pnpm build` first. Set `BASE_URL` to test a deployed site instead
+
+### CI/CD
+
+- `.github/workflows/ci.yml` — on PRs and `main`: lint, build and smoke tests against a throwaway Postgres with sample content.
+- Vercel builds each PR against the real database, so schema drift in page queries fails its preview.
+- `.github/workflows/live-site.yml` — after each production deploy: the same smoke tests against the live site. Failure opens a GitHub issue; the next pass closes it.
+- Smoke tests run against both sample and real content, so never assert on specific texts or counts.
 
 ### Dependency updates
 
-Dependabot opens grouped PRs weekly (`.github/dependabot.yml`). `.github/workflows/ci.yml` lints and builds against a throwaway Postgres, then merges minor/patch updates; majors wait for review.
+Dependabot opens grouped PRs weekly (`.github/dependabot.yml`). `.github/workflows/ci.yml` runs the checks above, then merges minor/patch updates; majors wait for review.
 
-There are no Payload migrations. A Payload update that adds database columns must have them added to the live Supabase database **before** it deploys, or queries fail. CI fails Dependabot PRs that change the schema. `scripts/push-schema.ts` is for CI/local throwaway databases only.
+There are no Payload migrations. A Payload update that adds database columns must have them added to the live Supabase database **before** it deploys, or queries fail. CI fails Dependabot PRs that change the schema. `scripts/setup-test-db.ts` is for CI/local throwaway databases only.
 
 ## Architecture
 

@@ -46,9 +46,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - name: Create database tables
-        run: pnpm payload run scripts/push-schema.ts
+      - name: Create database tables and sample content
+        run: pnpm payload run scripts/setup-test-db.ts
       - run: pnpm build
+      - name: Open every page in a browser
+        run: pnpm test:smoke
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-test-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
       # A Payload update can add database columns. Nothing applies those to the live
       # database, so fail here (which blocks the auto-merge) and show what changed.
@@ -68,7 +77,7 @@ jobs:
           export SUPABASE_URI="${SUPABASE_URI%/*}/base"
           cd base
           pnpm install --frozen-lockfile
-          pnpm payload run scripts/push-schema.ts
+          pnpm payload run scripts/setup-test-db.ts
           dump "$SUPABASE_URI" > /tmp/old.sql
           if ! diff -U3 /tmp/old.sql /tmp/new.sql; then
             echo "::error::This update changes the database schema. Apply the change above to the live database, then merge by hand."
@@ -91,7 +100,8 @@ jobs:
         uses: dependabot/fetch-metadata@v3
       - name: Merge minor and patch updates
         if: contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.metadata.outputs.update-type)
-        run: gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA"
+        # --auto waits for every check that main requires, including the Vercel preview.
+        run: gh pr merge "$PR_URL" --auto --squash --match-head-commit "$HEAD_SHA"
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
