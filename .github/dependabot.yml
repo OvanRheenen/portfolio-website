@@ -1,0 +1,42 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Give bad or compromised releases time to be pulled. Security fixes skip this.
+    cooldown:
+      default-days: 5
+    # Minor and patch updates are grouped, and merged by .github/workflows/ci.yml
+    # once checks pass. Majors arrive as separate PRs and wait for a human.
+    groups:
+      payload:
+        patterns: ["payload", "@payloadcms/*"]
+        update-types: [minor, patch]
+      next-react:
+        patterns: ["next", "eslint-config-next", "react", "react-dom", "@types/react", "@types/react-dom"]
+        update-types: [minor, patch]
+      other:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    # Versions the rest of the stack can't use yet. Delete a line once it can.
+    ignore:
+      # typescript-eslint requires typescript <6.1
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
+      # Next.js requires sass ^1
+      - dependency-name: sass
+        versions: [">=2"]
+      # Keep in line with the Node major the site runs on
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # GitHub doesn't let a workflow merge changes to workflow files, so these wait for a human.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

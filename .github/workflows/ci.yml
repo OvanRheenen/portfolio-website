@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway values: the build only needs a reachable database and well-formed S3 settings.
+      SUPABASE_URI: postgres://postgres:ci@localhost:5432/postgres
+      PAYLOAD_SECRET: ci
+      S3_BUCKET: ci
+      S3_ACCESS_KEY_ID: ci
+      S3_SECRET_ACCESS_KEY: ci
+      S3_REGION: us-east-1
+      S3_ENDPOINT: https://example.supabase.co/storage/v1/s3
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - name: Create database tables
+        run: pnpm payload run scripts/push-schema.ts
+      - run: pnpm build
+
+      # A Payload update can add database columns. Nothing applies those to the live
+      # database, so fail here (which blocks the auto-merge) and show what changed.
+      - name: Check out the base branch
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Check that the database schema is unchanged
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        run: |
+          dump() { pg_dump --schema-only --no-owner "$1" | grep -vE '^(--|\\)'; }
+          dump "$SUPABASE_URI" > /tmp/new.sql
+          psql "$SUPABASE_URI" -c 'create database base'
+          export SUPABASE_URI="${SUPABASE_URI%/*}/base"
+          cd base
+          pnpm install --frozen-lockfile
+          pnpm payload run scripts/push-schema.ts
+          dump "$SUPABASE_URI" > /tmp/old.sql
+          if ! diff -U3 /tmp/old.sql /tmp/new.sql; then
+            echo "::error::This update changes the database schema. Apply the change above to the live database, then merge by hand."
+            exit 1
+          fi
+
+  auto-merge:
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.head_ref, 'dependabot/npm_and_yarn/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: metadata
+        uses: dependabot/fetch-metadata@v3
+      - name: Merge minor and patch updates
+        if: contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.metadata.outputs.update-type)
+        run: gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

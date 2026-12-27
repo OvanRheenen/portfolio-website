@@ -15,6 +15,12 @@ Package manager: **pnpm** (lockfile: `pnpm-lock.yaml`).
 
 No test runner configured.
 
+### Dependency updates
+
+Dependabot opens grouped PRs weekly (`.github/dependabot.yml`). `.github/workflows/ci.yml` lints and builds against a throwaway Postgres, then merges minor/patch updates; majors wait for review.
+
+There are no Payload migrations. A Payload update that adds database columns must have them added to the live Supabase database **before** it deploys, or queries fail. CI fails Dependabot PRs that change the schema. `scripts/push-schema.ts` is for CI/local throwaway databases only.
+
 ## Architecture
 
 Next.js 16 App Router + Payload CMS 3 in a **single Next app**. Payload is mounted into the same Next process via `withPayload` in `next.config.ts` — no separate CMS server.
