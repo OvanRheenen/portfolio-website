@@ -24,8 +24,10 @@ export function mediaUrl(media: number | Media | null | undefined): string {
   if (base === endpoint) {
     throw new Error('mediaUrl: S3_ENDPOINT must end with /storage/v1/s3')
   }
-  const prefix = media.prefix ?? 'media'
-  return `${base}/${bucket}/${prefix}/${encodeURIComponent(media.filename)}`
+  // Payload stores admin uploads in a per-upload folder, recorded as `_objectKey`;
+  // files uploaded before Payload 3.97 don't have one.
+  const folder = [media.prefix ?? 'media', media._objectKey].filter(Boolean).join('/')
+  return `${base}/${bucket}/${folder}/${encodeURIComponent(media.filename)}`
 }
 
 export type MediaAsset = { url: string; width: number; height: number; mimeType: string }
