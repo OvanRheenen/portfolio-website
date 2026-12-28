@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Portfolio of Nina Merk
 
-## Getting Started
-
-First, run the development server:
+The site behind https://www.ninamerk.com: Next.js with Payload CMS at `/admin`, hosted on Vercel, with content in Supabase.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Settings live in `.env.local`. The site runs on http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Which database `pnpm dev` uses
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`SUPABASE_URI` in `.env.local` decides. Both options work:
 
-## Learn More
+| | Local database (recommended) | Live database |
+| --- | --- | --- |
+| Setup | See below | None |
+| Text and settings you save in the local admin | Stay on your Mac | Change the live site |
+| Files you upload or delete in the local admin | **Change the live storage** | **Change the live storage** |
+| Adding a field in `src/collections` | The table updates when `pnpm dev` starts or reloads | Nothing happens until you run `pnpm db:push` |
 
-To learn more about Next.js, take a look at the following resources:
+Files go to the live storage either way, because the `S3_*` settings are the same. Deleting an image locally can break it on the live site.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Set up a local database on a Mac
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Install Postgres and create an empty database:
 
-## Deploy on Vercel
+   ```bash
+   brew install postgresql@18
+   brew link --force postgresql@18
+   brew services start postgresql@18
+   createdb portfolio
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+2. In `.env.local`, rename the current `SUPABASE_URI` to `LIVE_SUPABASE_URI`, and add the local one:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```
+   LIVE_SUPABASE_URI=<the value SUPABASE_URI had>
+   SUPABASE_URI=postgres://localhost/portfolio
+   ```
+
+3. Copy the live content into it. This only reads the live database, and you can repeat it whenever you want fresh content:
+
+   ```bash
+   pnpm db:pull
+   ```
+
+   If `pg_dump` can't connect, check the port in `LIVE_SUPABASE_URI`: it needs Supabase's session pooler (5432), not the transaction pooler (6543).
+
+Your admin login is copied too, so it works locally.
+
+## Change the live tables
+
+`pnpm db:push` changes the live tables to match the code, after asking you to confirm. Run it before merging a change that adds a field, because the deployed site needs the column. Remove or rename a field only after the new version is live, because the old version still uses the old column.

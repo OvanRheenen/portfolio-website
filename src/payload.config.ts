@@ -4,7 +4,8 @@ import sharp from 'sharp';
 import { buildConfig } from 'payload';
 import { postgresAdapter } from '@payloadcms/db-postgres';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
-import { Media, Works } from '@/collections';
+import { Media, Users, Works } from '@/collections';
+import { isLocalDatabase } from '@/database';
 import { About, Contact } from '@/globals';
 import { s3Storage } from '@payloadcms/storage-s3';
 
@@ -27,6 +28,7 @@ export default buildConfig({
 	collections: [
 		Media,
 		Works,
+		Users,
 	],
 
 	globals: [
@@ -40,6 +42,16 @@ export default buildConfig({
     pool: {
       connectionString: process.env.SUPABASE_URI,
     },
+    // Outside production, Payload changes the tables to match this config on every start.
+    // Only a local database gets that by itself; `pnpm db:push` does it for the live one.
+    push: process.env.PUSH_SCHEMA === 'true' || isLocalDatabase(process.env.SUPABASE_URI),
+    // Without this, a schema push turns row level security off on every table.
+    afterSchemaInit: [
+      ({ schema }) => {
+        for (const table of Object.values(schema.tables)) table.enableRLS();
+        return schema;
+      },
+    ],
   }),
   
 	sharp,

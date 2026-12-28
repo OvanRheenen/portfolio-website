@@ -6,10 +6,10 @@
  */
 import { getPayload } from 'payload';
 import config from '@payload-config';
+import { isLocalDatabase } from '@/database';
 
-const { hostname } = new URL(process.env.SUPABASE_URI ?? '');
-if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-  throw new Error(`setup-test-db: refusing to run against non-local database "${hostname}"`);
+if (!isLocalDatabase(process.env.SUPABASE_URI)) {
+  throw new Error('setup-test-db: refusing to run, SUPABASE_URI is not on localhost');
 }
 
 const payload = await getPayload({ config });

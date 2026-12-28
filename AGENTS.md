@@ -14,7 +14,9 @@ The smoke tests also run against the live site after each deploy, so assert on s
 
 ## Database
 
-- **`pnpm dev` and `pnpm payload run` alter the database.** Outside production builds, Payload pushes the schema from `src/collections` and `src/globals` to whatever `SUPABASE_URI` points at. After a schema edit, run them only against the test database from `run-site`.
+- Outside production builds, Payload pushes the schema from `src/collections` and `src/globals` to the database, but only if `SUPABASE_URI` is on localhost (`push` in `src/payload.config.ts`). Against any other database, `pnpm dev` leaves the tables alone, and queries fail if they lack a new column. Editing content in the local admin still changes whatever database it is connected to.
+- **`pnpm db:push` changes the live tables**, and `pnpm db:pull` overwrites the local database with the live content. Only the owner runs them. `README.md` explains the setup.
+- Every table needs row level security on. `payload.config.ts` declares it, so pushes keep it on; hand-written SQL that creates a table must enable it too.
 - There are no migrations, and production builds don't push. Follow the `change-cms-schema` skill (`.claude/skills/change-cms-schema/SKILL.md`) for any schema change, including Payload upgrades that add columns: the live tables need SQL before the merge.
 - CI merges Dependabot's minor and patch updates by itself, unless they change the schema.
 

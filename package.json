@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "db:pull": "payload run scripts/db-pull.ts",
+    "db:push": "payload run scripts/db-push.ts",
     "test:smoke": "playwright test"
   },
   "dependencies": {
